@@ -13,9 +13,11 @@ import type { SharedData } from '@/types';
 export default function Profile({
     mustVerifyEmail,
     status,
+    canDeleteAccount,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    canDeleteAccount: boolean;
 }) {
     const { auth } = usePage<SharedData>().props;
 
@@ -119,7 +121,13 @@ export default function Profile({
                 </Form>
             </div>
 
-            <DeleteUser />
+            {canDeleteAccount ? (
+                <DeleteUser />
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    The instance operator cannot delete their account while other users exist.
+                </p>
+            )}
         </>
     );
 }

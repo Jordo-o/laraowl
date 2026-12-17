@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\InstanceUserController;
 use App\Http\Controllers\Settings\McpTokenController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -26,6 +27,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+
+    Route::get('settings/users', [InstanceUserController::class, 'index'])->name('instance-users.index');
+    Route::post('settings/users', [InstanceUserController::class, 'store'])->middleware('throttle:10,1')->name('instance-users.store');
+    Route::post('settings/users/{user}/resend-setup', [InstanceUserController::class, 'resendSetup'])->middleware('throttle:6,1')->name('instance-users.resend-setup');
+    Route::post('settings/users/{user}/memberships', [InstanceUserController::class, 'addMembership'])->name('instance-users.memberships.store');
 
     Route::get('settings/mcp-tokens', [McpTokenController::class, 'index'])->name('mcp-tokens.index');
     Route::post('settings/mcp-tokens', [McpTokenController::class, 'store'])->name('mcp-tokens.store');
