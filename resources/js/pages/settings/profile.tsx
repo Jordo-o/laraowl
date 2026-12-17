@@ -14,10 +14,12 @@ export default function Profile({
     mustVerifyEmail,
     status,
     canDeleteAccount,
+    deleteBlockedReason,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
     canDeleteAccount: boolean;
+    deleteBlockedReason: string | null;
 }) {
     const { auth } = usePage<SharedData>().props;
 
@@ -125,7 +127,7 @@ export default function Profile({
                 <DeleteUser />
             ) : (
                 <p className="text-sm text-muted-foreground">
-                    The instance operator cannot delete their account while other users exist.
+                    {deleteBlockedReason}
                 </p>
             )}
         </>

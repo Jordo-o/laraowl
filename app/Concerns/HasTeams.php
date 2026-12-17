@@ -172,7 +172,7 @@ trait HasTeams
             canDeleteTeam: $role?->hasPermission(TeamPermission::DeleteTeam) ?? false,
             canAddMember: ! $team->is_personal && ($role?->hasPermission(TeamPermission::AddMember) ?? false),
             canUpdateMember: $role?->hasPermission(TeamPermission::UpdateMember) ?? false,
-            canRemoveMember: $role?->hasPermission(TeamPermission::RemoveMember) ?? false,
+            canRemoveMember: $this->isInstanceOperator() || ($role?->hasPermission(TeamPermission::RemoveMember) ?? false),
             canCreateInvitation: $role?->hasPermission(TeamPermission::CreateInvitation) ?? false,
             canCancelInvitation: $role?->hasPermission(TeamPermission::CancelInvitation) ?? false,
         );

@@ -72,6 +72,9 @@ class TeamController extends Controller
                 'role' => $member->pivot->role->value,
                 'role_label' => $member->pivot->role?->label(),
                 'password_setup_pending' => $member->password_setup_pending,
+                'can_remove' => Gate::allows('removeMember', [$team, $member]),
+                'can_transfer_ownership' => ! $team->is_personal && $user->ownsTeam($team)
+                    && $member->pivot->role !== TeamRole::Owner && ! $member->password_setup_pending,
             ]),
             'invitations' => $team->invitations()
                 ->whereNull('accepted_at')

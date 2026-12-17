@@ -41,6 +41,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         ? [
               ...sidebarNavItems,
               { title: 'Users', href: '/settings/users', icon: null },
+              { title: 'Projects', href: '/settings/projects', icon: null },
           ]
         : sidebarNavItems;
 

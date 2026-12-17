@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\TeamPermission;
+use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
 
@@ -59,9 +60,25 @@ class TeamPolicy
     /**
      * Determine whether the user can remove a member from the team.
      */
-    public function removeMember(User $user, Team $team): bool
+    public function removeMember(User $user, Team $team, User $member): bool
     {
-        return $user->hasTeamPermission($team, TeamPermission::RemoveMember);
+        $targetRole = $member->teamRole($team);
+
+        // Nobody may remove an owner without first transferring ownership.
+        if ($targetRole === null || $targetRole === TeamRole::Owner) {
+            return false;
+        }
+
+        // Instance operators may manage memberships without joining the team.
+        if ($user->isInstanceOperator()) {
+            return true;
+        }
+
+        $actorRole = $user->teamRole($team);
+
+        return $actorRole !== null
+            && $actorRole->hasPermission(TeamPermission::RemoveMember)
+            && $actorRole->level() > $targetRole->level();
     }
 
     /**

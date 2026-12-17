@@ -8,6 +8,7 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import InviteMemberModal from '@/components/invite-member-modal';
 import RemoveMemberModal from '@/components/remove-member-modal';
+import TransferTeamOwnershipModal from '@/components/transfer-team-ownership-modal';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,7 @@ export default function TeamEdit({
     const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [removeMemberDialogOpen, setRemoveMemberDialogOpen] = useState(false);
+    const [memberToTransfer, setMemberToTransfer] = useState<TeamMember | null>(null);
     const [memberToRemove, setMemberToRemove] = useState<TeamMember | null>(
         null,
     );
@@ -262,6 +264,11 @@ export default function TeamEdit({
                                                         {role.label}
                                                     </DropdownMenuItem>
                                                 ))}
+                                                {member.can_transfer_ownership && (
+                                                    <DropdownMenuItem onSelect={() => setMemberToTransfer(member)}>
+                                                        Transfer ownership
+                                                    </DropdownMenuItem>
+                                                )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     ) : (
@@ -270,8 +277,7 @@ export default function TeamEdit({
                                         </Badge>
                                     )}
 
-                                    {member.role !== 'owner' &&
-                                    permissions.canRemoveMember ? (
+                                    {member.can_remove ? (
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
@@ -403,6 +409,12 @@ export default function TeamEdit({
                     onOpenChange={setInviteDialogOpen}
                 />
             ) : null}
+
+            <TransferTeamOwnershipModal
+                team={team}
+                member={memberToTransfer}
+                onClose={() => setMemberToTransfer(null)}
+            />
 
             <RemoveMemberModal
                 team={team}
