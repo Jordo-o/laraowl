@@ -60,7 +60,10 @@ class RecordController extends Controller
      */
     protected function renderDashboardIndex(Project $project, string $period, ?string $from, ?string $to): Response
     {
-        return $this->renderWithStats('dashboard', $this->recordService->getDashboardStats($project, $period, $from, $to), $project, $period, $from, $to);
+        return Inertia::render('dashboard/index', $this->recordService->dashboard($project, $period, $from, $to) + [
+            'from' => $from,
+            'to' => $to,
+        ]);
     }
 
     protected function renderRequestsIndex(Project $project, string $period, ?string $from, ?string $to): Response
@@ -93,7 +96,10 @@ class RecordController extends Controller
 
     protected function renderQueriesIndex(Project $project, string $period, ?string $from, ?string $to): Response
     {
-        return $this->renderWithStats('projects/queries', $this->recordService->getQueryStats($project, $period, $from, $to), $project, $period, $from, $to);
+        $sort = request()->string('sort', 'calls')->toString();
+        $direction = request()->string('direction', 'desc')->toString();
+
+        return $this->renderWithStats('projects/queries', $this->recordService->getQueryStats($project, $period, $from, $to, $sort, $direction), $project, $period, $from, $to);
     }
 
     protected function renderScheduledTasksIndex(Project $project, string $period, ?string $from, ?string $to): Response
