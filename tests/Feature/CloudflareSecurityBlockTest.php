@@ -2,6 +2,8 @@
 
 use App\Jobs\ApplyCloudflareSecurityBlock;
 use App\Models\Project;
+use App\Services\IngestService;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 
 test('a qualifying security detection creates a temporary hostname-scoped Cloudflare rule', function () {
@@ -37,3 +39,37 @@ test('a qualifying security detection creates a temporary hostname-scoped Cloudf
 
     expect($record->refresh()->payload['_security_cloudflare_block']['status'])->toBe('active');
 });
+
+
+test('batched ingest respects project security thresholds and queues Cloudflare blocks after commit', function (bool $enabled) {
+    Bus::fake([ApplyCloudflareSecurityBlock::class]);
+    $project = Project::factory()->create([
+        'settings' => ['security_response' => [
+            'issue_level' => $enabled ? 'high' : 'off',
+            'cloudflare_block_level' => $enabled ? 'high' : 'off',
+        ]],
+    ]);
+
+    $normal = ['t' => 'request', 'status_code' => 200, 'ip' => '1.1.1.1'];
+    $suspect = [...$normal, 'headers' => ['user-agent' => 'nikto']];
+    app(IngestService::class)->ingest($project, [$normal, $suspect, $normal, $suspect, $normal]);
+
+    $records = $project->records()->orderBy('id')->get();
+
+    expect($records)->toHaveCount(5)
+        ->and($records[0]->payload)->not->toHaveKey('_security_score')
+        ->and($records[1]->payload['_security_score'])->toBe(40)
+        ->and($records[1]->issue_id)->toBeNull()
+        ->and($records[2]->payload)->not->toHaveKey('_security_score')
+        ->and($records[3]->payload['_security_score'])->toBe(80)
+        ->and($records[4]->payload)->not->toHaveKey('_security_score');
+
+    if ($enabled) {
+        expect($records[3]->issue_id)->not->toBeNull();
+        Bus::assertDispatchedTimes(ApplyCloudflareSecurityBlock::class, 1);
+        Bus::assertDispatched(ApplyCloudflareSecurityBlock::class, fn ($job) => $job->afterCommit === true);
+    } else {
+        expect($records[3]->issue_id)->toBeNull();
+        Bus::assertNotDispatched(ApplyCloudflareSecurityBlock::class);
+    }
+})->with([true, false]);

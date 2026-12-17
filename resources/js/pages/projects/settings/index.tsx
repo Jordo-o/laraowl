@@ -68,6 +68,7 @@ const iconMap: any = {
     webhook: Globe,
     telegram: Send,
     email: Mail,
+    gotify: Bell,
 };
 
 export default function ProjectSettings({
@@ -254,7 +255,7 @@ export default function ProjectSettings({
             settings: {
                 occurrence_threshold: rule.settings?.occurrence_threshold || 1,
                 time_window: rule.settings?.time_window || 10,
-                throttle_period: rule.settings?.throttle_period || 3600,
+                throttle_period: rule.settings?.throttle_period ?? 3600,
             },
             integration_ids: rule.integrations.map((i: any) => i.id),
             is_enabled: rule.is_enabled,
@@ -1278,6 +1279,13 @@ export default function ProjectSettings({
                                                 color: 'from-purple-500/20 to-indigo-500/20',
                                                 icon: Mail,
                                             },
+                                            {
+                                                id: 'gotify',
+                                                name: 'Gotify',
+                                                desc: 'Push alerts to your self-hosted Gotify server.',
+                                                color: 'from-lime-500/20 to-green-500/20',
+                                                icon: Bell,
+                                            },
                                         ].map((item) => {
                                             const isConfigured =
                                                 integrations?.some(
@@ -1676,6 +1684,9 @@ export default function ProjectSettings({
                                                     <SelectItem value="high_latency">
                                                         Average Latency Rises
                                                     </SelectItem>
+                                                    <SelectItem value="performance_anomaly">
+                                                        Performance anomaly
+                                                    </SelectItem>
                                                     <SelectItem value="error_spike">
                                                         Error Spike Detected
                                                     </SelectItem>
@@ -1695,77 +1706,90 @@ export default function ProjectSettings({
                                                     Throttling
                                                 </h4>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <Label className="text-[10px] font-black tracking-wider uppercase opacity-60">
-                                                        Occurrence Threshold
-                                                    </Label>
-                                                    <Input
-                                                        type="number"
-                                                        value={
-                                                            ruleForm.data
-                                                                .settings
-                                                                .occurrence_threshold ||
-                                                            1
-                                                        }
-                                                        onChange={(e) =>
-                                                            ruleForm.setData(
-                                                                'settings',
-                                                                {
-                                                                    ...ruleForm
-                                                                        .data
-                                                                        .settings,
-                                                                    occurrence_threshold:
-                                                                        parseInt(
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                        ),
-                                                                },
-                                                            )
-                                                        }
-                                                        className="h-9 border-border bg-muted"
-                                                    />
-                                                    <p className="text-[9px] text-muted-foreground">
-                                                        Alert only after X
-                                                        occurrences.
-                                                    </p>
+                                            {ruleForm.data.event_type ===
+                                            'performance_anomaly' ? (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Enable scheduled anomaly
+                                                    scans on the server. Each
+                                                    endpoint or worker has a
+                                                    15-minute cooldown before
+                                                    this rule’s additional
+                                                    throttle applies.
+                                                </p>
+                                            ) : (
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div className="space-y-2">
+                                                        <Label className="text-[10px] font-black tracking-wider uppercase opacity-60">
+                                                            Occurrence Threshold
+                                                        </Label>
+                                                        <Input
+                                                            type="number"
+                                                            value={
+                                                                ruleForm.data
+                                                                    .settings
+                                                                    .occurrence_threshold ||
+                                                                1
+                                                            }
+                                                            onChange={(e) =>
+                                                                ruleForm.setData(
+                                                                    'settings',
+                                                                    {
+                                                                        ...ruleForm
+                                                                            .data
+                                                                            .settings,
+                                                                        occurrence_threshold:
+                                                                            parseInt(
+                                                                                e
+                                                                                    .target
+                                                                                    .value,
+                                                                            ),
+                                                                    },
+                                                                )
+                                                            }
+                                                            className="h-9 border-border bg-muted"
+                                                        />
+                                                        <p className="text-[9px] text-muted-foreground">
+                                                            Alert only after X
+                                                            occurrences.
+                                                        </p>
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label className="text-[10px] font-black tracking-wider uppercase opacity-60">
+                                                            Time Window (Mins)
+                                                        </Label>
+                                                        <Input
+                                                            type="number"
+                                                            value={
+                                                                ruleForm.data
+                                                                    .settings
+                                                                    .time_window ||
+                                                                10
+                                                            }
+                                                            onChange={(e) =>
+                                                                ruleForm.setData(
+                                                                    'settings',
+                                                                    {
+                                                                        ...ruleForm
+                                                                            .data
+                                                                            .settings,
+                                                                        time_window:
+                                                                            parseInt(
+                                                                                e
+                                                                                    .target
+                                                                                    .value,
+                                                                            ),
+                                                                    },
+                                                                )
+                                                            }
+                                                            className="h-9 border-border bg-muted"
+                                                        />
+                                                        <p className="text-[9px] text-muted-foreground">
+                                                            Within this time
+                                                            period.
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                                <div className="space-y-2">
-                                                    <Label className="text-[10px] font-black tracking-wider uppercase opacity-60">
-                                                        Time Window (Mins)
-                                                    </Label>
-                                                    <Input
-                                                        type="number"
-                                                        value={
-                                                            ruleForm.data
-                                                                .settings
-                                                                .time_window ||
-                                                            10
-                                                        }
-                                                        onChange={(e) =>
-                                                            ruleForm.setData(
-                                                                'settings',
-                                                                {
-                                                                    ...ruleForm
-                                                                        .data
-                                                                        .settings,
-                                                                    time_window:
-                                                                        parseInt(
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                        ),
-                                                                },
-                                                            )
-                                                        }
-                                                        className="h-9 border-border bg-muted"
-                                                    />
-                                                    <p className="text-[9px] text-muted-foreground">
-                                                        Within this time period.
-                                                    </p>
-                                                </div>
-                                            </div>
+                                            )}
                                             <div className="space-y-2">
                                                 <Label className="text-[10px] font-black tracking-wider uppercase opacity-60">
                                                     Throttle Period (Seconds)
@@ -1773,7 +1797,7 @@ export default function ProjectSettings({
                                                 <Select
                                                     value={String(
                                                         ruleForm.data.settings
-                                                            .throttle_period ||
+                                                            .throttle_period ??
                                                             3600,
                                                     )}
                                                     onValueChange={(v) =>

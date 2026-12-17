@@ -29,7 +29,7 @@ class IntegrationController extends Controller
                 'configured' => app(CloudflareService::class)->isConfigured($project),
                 'zone_id' => data_get($project->settings, 'cloudflare.zone_id'),
             ],
-            'project' => $project->makeVisible(['api_token'])->load(['integrations', 'alertRules.integrations', 'thresholds']),
+            'project' => $project->makeVisible(['api_token'])->load(['integrations', 'alertRules.integrations' => fn ($q) => $q->where('integrations.project_id', $project->id), 'thresholds']),
             'security_response' => [
                 'issue_level' => data_get($project->settings, 'security_response.issue_level', 'off'),
                 'cloudflare_block_level' => data_get($project->settings, 'security_response.cloudflare_block_level', 'off'),
@@ -45,7 +45,7 @@ class IntegrationController extends Controller
     {
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'type' => ['required', 'string', 'in:slack,discord,telegram,webhook,email'],
+            'type' => ['required', 'string', 'in:slack,discord,telegram,webhook,email,gotify'],
             'data' => ['required', 'array'],
         ]);
 
