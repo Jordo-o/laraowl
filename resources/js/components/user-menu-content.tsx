@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { LogOut, Settings, Users } from 'lucide-react';
+import { Folder, LogOut, Settings, Users } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -45,12 +45,20 @@ export function UserMenuContent({ user }: Props) {
                     </Link>
                 </DropdownMenuItem>
                 {auth.isInstanceOperator && (
-                    <DropdownMenuItem asChild>
-                        <Link href="/settings/users" onClick={cleanup}>
-                            <Users className="mr-2" />
-                            Users
-                        </Link>
-                    </DropdownMenuItem>
+                    <>
+                        <DropdownMenuItem asChild>
+                            <Link href="/settings/users" onClick={cleanup}>
+                                <Users className="mr-2" />
+                                Users
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                            <Link href="/settings/projects" onClick={cleanup}>
+                                <Folder className="mr-2" />
+                                Projects
+                            </Link>
+                        </DropdownMenuItem>
+                    </>
                 )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

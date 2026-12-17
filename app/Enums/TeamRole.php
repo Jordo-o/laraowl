@@ -28,6 +28,7 @@ enum TeamRole: string
             self::Admin => [
                 TeamPermission::UpdateTeam,
                 TeamPermission::AddMember,
+                TeamPermission::RemoveMember,
                 TeamPermission::CreateInvitation,
                 TeamPermission::CancelInvitation,
             ],

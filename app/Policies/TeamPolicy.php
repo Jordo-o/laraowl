@@ -59,9 +59,15 @@ class TeamPolicy
     /**
      * Determine whether the user can remove a member from the team.
      */
-    public function removeMember(User $user, Team $team): bool
+    public function removeMember(User $user, Team $team, User $member): bool
     {
-        return $user->hasTeamPermission($team, TeamPermission::RemoveMember);
+        $actorRole = $user->teamRole($team);
+        $targetRole = $member->teamRole($team);
+
+        return $actorRole !== null
+            && $targetRole !== null
+            && $actorRole->hasPermission(TeamPermission::RemoveMember)
+            && $actorRole->level() > $targetRole->level();
     }
 
     /**

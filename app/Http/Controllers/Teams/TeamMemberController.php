@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Teams;
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\UpdateTeamMemberRequest;
+use App\Models\Issue;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\AccountProvisioningService;
+use App\Services\TeamOwnershipService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -99,12 +101,27 @@ class TeamMemberController extends Controller
 
         $newRole = TeamRole::from($request->validated('role'));
 
-        $team->memberships()
-            ->where('user_id', $user->id)
-            ->firstOrFail()
-            ->update(['role' => $newRole]);
+        DB::transaction(function () use ($team, $user, $newRole) {
+            $team = Team::query()->lockForUpdate()->findOrFail($team->id);
+            Gate::authorize('updateMember', $team);
+            $membership = $team->memberships()->where('user_id', $user->id)->firstOrFail();
+            abort_if($membership->role === TeamRole::Owner, 403, __('Transfer ownership instead of changing the owner role.'));
+            $membership->update(['role' => $newRole]);
+        }, 3);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Member role updated.')]);
+
+        return to_route('teams.edit', ['team' => $team->slug]);
+    }
+
+    /**
+     * Transfer a shared team to another active member; the former owner remains an admin.
+     */
+    public function transferOwnership(Request $request, Team $team, User $user, TeamOwnershipService $ownership): RedirectResponse
+    {
+        $ownership->transfer($request->user(), $team, $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Team ownership transferred.')]);
 
         return to_route('teams.edit', ['team' => $team->slug]);
     }
@@ -114,17 +131,28 @@ class TeamMemberController extends Controller
      */
     public function destroy(Team $team, User $user): RedirectResponse
     {
-        Gate::authorize('removeMember', $team);
+        DB::transaction(function () use ($team, $user) {
+            $team = Team::query()->lockForUpdate()->findOrFail($team->id);
+            Gate::authorize('removeMember', [$team, $user]);
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
-        abort_if($team->owner()?->is($user), 403, __('The team owner cannot be removed.'));
+            $team->memberships()->where('user_id', $user->id)->delete();
+            Issue::query()->whereIn('project_id', $team->projects()->select('id'))
+                ->where('assigned_to', $user->id)->update(['assigned_to' => null]);
 
-        $team->memberships()
-            ->where('user_id', $user->id)
-            ->delete();
+            // A previously issued invitation must not silently restore access.
+            $team->invitations()->whereNull('accepted_at')
+                ->whereRaw('LOWER(email) = ?', [Str::lower($user->email)])->delete();
 
-        if ($user->isCurrentTeam($team)) {
-            $user->switchTeam($user->personalTeam());
-        }
+            if ($user->isCurrentTeam($team)) {
+                $fallback = $user->personalTeam() ?? $user->fallbackTeam($team);
+                if ($fallback) {
+                    $user->switchTeam($fallback);
+                } else {
+                    $user->update(['current_team_id' => null]);
+                }
+            }
+        }, 3);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Member removed.')]);
 

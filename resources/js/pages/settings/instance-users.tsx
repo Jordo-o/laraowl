@@ -1,10 +1,20 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -23,6 +33,7 @@ type Account = {
     name: string;
     email: string;
     password_setup_pending: boolean;
+    delete_blocked_reason: string | null;
     teams: (Team & { role: string; is_personal: boolean })[];
 };
 type Props = {
@@ -126,6 +137,101 @@ function AddMembership({ account, teams, roles }: { account: Account; teams: Tea
     );
 }
 
+function TransferOwnership({ account, team, users }: { account: Account; team: Team; users: Account[] }) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({ user_id: '', owner_id: account.id });
+    const candidates = users.filter((user) =>
+        user.id !== account.id && !user.password_setup_pending &&
+        user.teams.some((membership) => membership.id === team.id && membership.role !== 'owner'),
+    );
+    const successor = candidates.find((candidate) => String(candidate.id) === form.data.user_id);
+
+    if (candidates.length === 0) {
+        return <p className="text-xs text-muted-foreground">Add an active member to {team.name} before transferring ownership.</p>;
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={(next) => {
+            if (!form.processing) {
+                setOpen(next);
+                if (!next) form.reset();
+            }
+        }}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">Transfer ownership: {team.name}</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Transfer ownership of {team.name}</DialogTitle>
+                    <DialogDescription>
+                        Choose another active member to own this team. {account.name} will become a team admin.
+                        This does not move or delete the team's projects.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-2">
+                    <Label htmlFor={'successor-' + team.id}>New owner</Label>
+                    <Select value={form.data.user_id} onValueChange={(value) => form.setData('user_id', value)}>
+                        <SelectTrigger id={'successor-' + team.id} className="w-full"><SelectValue placeholder="Select a member" /></SelectTrigger>
+                        <SelectContent>
+                            {candidates.map((user) => <SelectItem key={user.id} value={String(user.id)}>{user.name} ({user.email})</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild><Button variant="secondary" disabled={form.processing}>Cancel</Button></DialogClose>
+                    <Button disabled={!successor || form.processing} variant="destructive"
+                        onClick={() => form.post(baseUrl + '/teams/' + team.id + '/transfer-ownership/' + successor?.id, {
+                            preserveScroll: true,
+                            onSuccess: () => { form.reset(); setOpen(false); },
+                        })}>
+                        Confirm transfer
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function DeleteAccount({ account }: { account: Account }) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({});
+
+    if (account.delete_blocked_reason) {
+        return <p className="text-xs text-muted-foreground">{account.delete_blocked_reason}</p>;
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button type="button" size="sm" variant="destructive">Delete user</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Delete user</DialogTitle>
+                    <DialogDescription>
+                        Permanently delete <strong>{account.name}</strong> ({account.email})?
+                        Their account, memberships, setup links, access tokens and empty personal
+                        teams will be removed. Shared teams and projects will remain intact.
+                        This cannot be undone.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="secondary" disabled={form.processing}>Cancel</Button>
+                    </DialogClose>
+                    <Button type="button" variant="destructive" disabled={form.processing}
+                        onClick={() => form.delete(baseUrl + '/' + account.id, {
+                            preserveScroll: true,
+                            onSuccess: () => setOpen(false),
+                        })}>
+                        Delete user
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function InstanceUsers({ users, availableTeams, availableRoles, setupExpiresMinutes, mailReady }: Props) {
     const form = useForm({ name: '', email: '', team_id: 'none', role: 'member' });
     const [generating, setGenerating] = useState<number | null>(null);
@@ -151,7 +257,8 @@ export default function InstanceUsers({ users, availableTeams, availableRoles, s
         <>
             <Head title="Users" />
             <div className="space-y-8">
-                <Heading variant="small" title="Users" description="Create accounts and manage team membership without public registration." />
+                <Heading variant="small" title="Users" description="Create or delete accounts and manage team membership without public registration." />
+                <Button asChild size="sm" variant="outline"><Link href="/settings/projects">Manage projects</Link></Button>
 
                 {!mailReady && (
                     <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm">
@@ -206,6 +313,10 @@ export default function InstanceUsers({ users, availableTeams, availableRoles, s
                                 <div className="space-y-2">
                                     {account.password_setup_pending && <Button type="button" variant="outline" size="sm" disabled={!mailReady || generating !== null} onClick={() => regenerate(account)}>Resend setup email</Button>}
                                     <AddMembership account={account} teams={availableTeams} roles={availableRoles} />
+                                    {account.teams.filter((team) => !team.is_personal && team.role === 'owner').map((team) => (
+                                        <TransferOwnership key={team.id} account={account} team={team} users={users} />
+                                    ))}
+                                    <DeleteAccount account={account} />
                                 </div>
                             </li>
                         ))}

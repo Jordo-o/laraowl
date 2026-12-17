@@ -47,7 +47,7 @@ export default function RemoveMemberModal({
                     <DialogTitle>Remove team member</DialogTitle>
                     <DialogDescription>
                         Are you sure you want to remove{' '}
-                        <strong>{member?.name}</strong> from this team?
+                        <strong>{member?.name}</strong> from this team? Their account and other team memberships will remain intact.
                     </DialogDescription>
                 </DialogHeader>
 

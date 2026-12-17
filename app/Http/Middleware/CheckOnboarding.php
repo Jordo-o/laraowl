@@ -21,7 +21,7 @@ class CheckOnboarding
             return $next($request);
         }
 
-        if ($request->routeIs('invitations.accept', 'instance-users.*')) {
+        if ($request->routeIs('invitations.accept', 'instance-users.*', 'instance-projects.*')) {
             return $next($request);
         }
 

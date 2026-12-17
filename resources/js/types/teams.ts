@@ -18,6 +18,8 @@ export type TeamMember = {
     role: TeamRole;
     role_label: string;
     password_setup_pending: boolean;
+    can_remove: boolean;
+    can_transfer_ownership: boolean;
 };
 
 export type TeamInvitation = {

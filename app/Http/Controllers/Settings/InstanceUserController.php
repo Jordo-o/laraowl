@@ -7,7 +7,9 @@ use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use App\Services\AccountProvisioningService;
+use App\Services\TeamOwnershipService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +27,7 @@ class InstanceUserController extends Controller
 
     public function __construct(private AccountProvisioningService $accounts) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, AccountDeletionService $deletion): Response
     {
         $this->authorizeOperator($request);
 
@@ -36,6 +38,7 @@ class InstanceUserController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'password_setup_pending' => $user->password_setup_pending,
+                    'delete_blocked_reason' => $deletion->blockingReason($user),
                     'teams' => $user->teams->map(fn (Team $team) => [
                         'id' => $team->id,
                         'name' => $team->name,
@@ -111,6 +114,27 @@ class InstanceUserController extends Controller
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team member added.')]);
+
+        return to_route('instance-users.index');
+    }
+
+    public function transferOwnership(Request $request, Team $team, User $user, TeamOwnershipService $ownership): RedirectResponse
+    {
+        $this->authorizeOperator($request);
+        $validated = $request->validate(['owner_id' => ['required', 'integer']]);
+        $ownership->transfer($request->user(), $team, $user, asOperator: true, expectedOwnerId: (int) $validated['owner_id']);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Team ownership transferred.')]);
+
+        return to_route('instance-users.index');
+    }
+
+    public function destroy(Request $request, User $user, AccountDeletionService $deletion): RedirectResponse
+    {
+        $this->authorizeOperator($request);
+        $deletion->delete($user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('User deleted.')]);
 
         return to_route('instance-users.index');
     }
