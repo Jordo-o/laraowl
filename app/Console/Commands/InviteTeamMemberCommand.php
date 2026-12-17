@@ -50,7 +50,7 @@ class InviteTeamMemberCommand extends Command
             ['email' => $this->argument('email'), 'role' => $this->option('role')],
             [
                 'email' => ['required', 'string', 'email', 'max:255', new UniqueTeamInvitation($team)],
-                'role' => ['required', 'string', Rule::enum(TeamRole::class)],
+                'role' => ['required', 'string', Rule::in(array_column(TeamRole::assignableBy($invitedBy->teamRole($team)), 'value'))],
             ],
         );
 

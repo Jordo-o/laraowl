@@ -17,6 +17,7 @@ export type TeamMember = {
     avatar?: string | null;
     role: TeamRole;
     role_label: string;
+    password_setup_pending: boolean;
 };
 
 export type TeamInvitation = {

@@ -68,6 +68,16 @@ Drop in a single Composer package on any Laravel app, point it at your LaraOwl s
 - Per-user request volume, error rates, and last-seen timestamps
 - User activity drill-down with full request history
 
+### Instance user management
+
+With public registration disabled (`ALLOW_REGISTRATION=false`), the instance operator (first account) can open **Settings → Users** to create accounts and add existing users to shared teams as members or admins. A personal team is created for each new account.
+
+Team owners and admins can also use **Add member** in the settings of their own shared team. Owners may add members or admins; admins may add regular members only. Existing accounts are added without changing their login or other team memberships. Team admins do not gain access to instance-wide user management.
+
+New accounts receive a single-use password setup email, using the existing password reset mechanism. No password is sent or shown to the operator. Setup emails can be resent while the account is pending; resending replaces the previous link.
+
+Set `APP_URL` to the public HTTPS URL and configure a real mail transport (e.g. `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS`). The default log mailer does not deliver email; the Users page warns about this and keeps accounts pending until setup email can be delivered. A mailer chain with a log or array fallback is also rejected for setup emails.
+
 ### Uptime Monitoring
 
 - Automatic health checks every 30 seconds

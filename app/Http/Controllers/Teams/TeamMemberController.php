@@ -7,12 +7,89 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\UpdateTeamMemberRequest;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\AccountProvisioningService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class TeamMemberController extends Controller
 {
+    public function store(Request $request, Team $team, AccountProvisioningService $accounts): RedirectResponse
+    {
+        Gate::authorize('addMember', $team);
+
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
+
+        $validated = $request->validate([
+            'name' => ['nullable', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'role' => ['required', 'string', Rule::in(array_column(TeamRole::assignableBy($request->user()->teamRole($team)), 'value'))],
+        ]);
+
+        [$user, $created] = DB::transaction(function () use ($team, $request, $accounts, $validated) {
+            // The route determines the team; never accept a team ID from the form.
+            $team = Team::query()->lockForUpdate()->findOrFail($team->id);
+            Gate::authorize('addMember', $team);
+            $role = TeamRole::from($validated['role']);
+            abort_unless(in_array($role->value, array_column(TeamRole::assignableBy($request->user()->teamRole($team)), 'value'), true), 403);
+
+            $matches = User::query()->whereRaw('LOWER(email) = ?', [$validated['email']])->limit(2)->get();
+            if ($matches->count() > 1) {
+                throw ValidationException::withMessages(['email' => __('Contact the instance administrator to resolve this email address.')]);
+            }
+
+            $user = $matches->first();
+            $created = $user === null;
+            if ($created) {
+                if (empty($validated['name'])) {
+                    throw ValidationException::withMessages(['name' => __('Enter a name to create a new account.')]);
+                }
+
+                $user = $accounts->createPendingUser($validated['name'], $validated['email']);
+            }
+
+            if ($user->belongsToTeam($team)) {
+                throw ValidationException::withMessages(['email' => __('This user is already a member of the team.')]);
+            }
+
+            $team->memberships()->create(['user_id' => $user->id, 'role' => $role]);
+
+            if ($created) {
+                $user->switchTeam($team);
+            }
+
+            return [$user, $created];
+        });
+
+        if ($created) {
+            $accounts->sendSetupEmail($user, created: true);
+        } else {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Team member added.')]);
+        }
+
+        return to_route('teams.edit', ['team' => $team->slug]);
+    }
+
+    public function resendSetup(Team $team, User $user, AccountProvisioningService $accounts): RedirectResponse
+    {
+        Gate::authorize('addMember', $team);
+
+        $role = $user->teamRole($team);
+        abort_unless($role && in_array($role->value, array_column(TeamRole::assignableBy(auth()->user()->teamRole($team)), 'value'), true), 403);
+        abort_unless($user->password_setup_pending, 403);
+
+        $accounts->sendSetupEmail($user);
+
+        return to_route('teams.edit', ['team' => $team->slug]);
+    }
+
     /**
      * Update the specified team member's role.
      */

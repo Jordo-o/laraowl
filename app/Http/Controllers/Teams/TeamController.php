@@ -8,7 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\DeleteTeamRequest;
 use App\Http\Requests\Teams\SaveTeamRequest;
 use App\Models\Team;
-use App\Models\User;
+use App\Services\AccountProvisioningService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +53,7 @@ class TeamController extends Controller
     /**
      * Show the team edit page.
      */
-    public function edit(Request $request, Team $team): Response
+    public function edit(Request $request, Team $team, AccountProvisioningService $accounts): Response
     {
         $user = $request->user();
 
@@ -71,6 +71,7 @@ class TeamController extends Controller
                 'avatar' => $member->avatar ?? null,
                 'role' => $member->pivot->role->value,
                 'role_label' => $member->pivot->role?->label(),
+                'password_setup_pending' => $member->password_setup_pending,
             ]),
             'invitations' => $team->invitations()
                 ->whereNull('accepted_at')
@@ -84,6 +85,9 @@ class TeamController extends Controller
                 ]),
             'permissions' => $user->toTeamPermissions($team),
             'availableRoles' => TeamRole::assignable(),
+            'availableAddRoles' => Gate::allows('addMember', $team) ? TeamRole::assignableBy($user->teamRole($team)) : [],
+            'availableInvitationRoles' => TeamRole::assignableBy($user->teamRole($team)),
+            'mailReady' => $accounts->mailCanDeliver(),
         ]);
     }
 

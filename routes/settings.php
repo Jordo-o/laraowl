@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\InstanceUserController;
 use App\Http\Controllers\Settings\McpTokenController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -27,6 +28,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 
+    Route::get('settings/users', [InstanceUserController::class, 'index'])->name('instance-users.index');
+    Route::post('settings/users', [InstanceUserController::class, 'store'])->middleware('throttle:10,1')->name('instance-users.store');
+    Route::post('settings/users/{user}/resend-setup', [InstanceUserController::class, 'resendSetup'])->middleware('throttle:6,1')->name('instance-users.resend-setup');
+    Route::post('settings/users/{user}/memberships', [InstanceUserController::class, 'addMembership'])->name('instance-users.memberships.store');
+
     Route::get('settings/mcp-tokens', [McpTokenController::class, 'index'])->name('mcp-tokens.index');
     Route::post('settings/mcp-tokens', [McpTokenController::class, 'store'])->name('mcp-tokens.store');
     Route::delete('settings/mcp-tokens/{token}', [McpTokenController::class, 'destroy'])->name('mcp-tokens.destroy');
@@ -37,6 +43,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('settings/teams/{team}', [TeamController::class, 'destroy'])->name('teams.destroy');
         Route::post('settings/teams/{team}/switch', [TeamController::class, 'switch'])->name('teams.switch');
 
+        Route::post('settings/teams/{team}/members', [TeamMemberController::class, 'store'])->middleware('throttle:10,1')->name('teams.members.store');
+        Route::post('settings/teams/{team}/members/{user}/resend-setup', [TeamMemberController::class, 'resendSetup'])->middleware('throttle:6,1')->name('teams.members.resend-setup');
         Route::patch('settings/teams/{team}/members/{user}', [TeamMemberController::class, 'update'])->name('teams.members.update');
         Route::delete('settings/teams/{team}/members/{user}', [TeamMemberController::class, 'destroy'])->name('teams.members.destroy');
 

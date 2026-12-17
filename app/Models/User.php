@@ -42,6 +42,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'password_setup_pending' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }

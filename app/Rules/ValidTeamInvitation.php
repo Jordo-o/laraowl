@@ -2,6 +2,7 @@
 
 namespace App\Rules;
 
+use App\Enums\TeamRole;
 use App\Models\TeamInvitation;
 use App\Models\User;
 use Closure;
@@ -36,6 +37,15 @@ class ValidTeamInvitation implements ValidationRule
 
         if ($value->isExpired()) {
             $fail(__('This invitation has expired.'));
+
+            return;
+        }
+
+        // Previously issued invitations cannot bypass the current role hierarchy.
+        $team = $value->team;
+        $inviterRole = $team ? $value->inviter?->teamRole($team) : null;
+        if (! in_array($value->role->value, array_column(TeamRole::assignableBy($inviterRole), 'value'), true)) {
+            $fail(__('This invitation no longer grants an assignable role.'));
 
             return;
         }
