@@ -1,18 +1,17 @@
-# LaraOwl v1.2.0
+# LaraOwl v1.3.0
 
-## Monitoring and performance
+## User and team management
 
-- Use Performance Insights to compare endpoint latency, error rates, releases and queue health. Investigate possible N+1 queries, slow queries, worker memory growth and latency changes.
-- Follow an execution across services with the trace waterfall. The recent diagnostic sample covers up to 2,000 events. Request history uses hourly and minute aggregates for up to 30 days.
-- Search across the current project's records and issues. Inspect custom events and compare retained JSON payload sizes by record type.
-- Review alerts in a shared project inbox with individual read status. Project integrations are checked against the owning project.
-- Ingestion batches writes and supports compressed queue jobs. Reverb refreshes live views.
+- Instance operators can create accounts and add existing users to shared teams from **Settings → Users**.
+- Team owners can add members and admins from their team settings. Team admins can add regular members to their own teams without access to instance-wide user management.
+- New accounts receive a single-use password setup link by email. Pending setup emails can be resent; existing accounts retain their passwords and other team memberships.
+- Team invitation roles are checked against the inviter's permissions. Public registration does not need to be enabled.
 
 ## Upgrade
 
-1. Back up your database, Redis, storage, application key and environment. Drain pending jobs before switching container images.
-2. The server Docker stack now uses FrankenPHP Classic. Review the production example and the Docker guide, especially the Redis image change, storage permissions and Reverb settings. Use the MySQL override for MySQL installations.
-3. Run migrations before restarting workers. Docker runs migrations when the app starts. For a native installation run `php artisan migrate --force` and restart the workers, scheduler and Reverb.
-4. Update the monitored application's client separately for custom events, trace propagation and queue snapshots. Configure `LARAOWL_MONITOR_QUEUES` and run the client scheduler to collect queue depth. Enable `LARAOWL_SCAN_ANOMALIES` on the server and create a performance anomaly rule to receive alerts.
+1. Back up your database, storage, and environment configuration before upgrading.
+2. Run database migrations for the new account setup status. Docker runs migrations when the app starts; for a native installation, run `php artisan migrate --force` and restart the workers, scheduler and Reverb.
+3. Set `APP_URL` to your public HTTPS URL and configure a real mail transport (such as SMTP) to deliver password setup links. A log or array mailer will leave accounts pending.
+4. Keep `ALLOW_REGISTRATION=false` if you want account creation to remain restricted to authorized instance operators and team managers.
 
-See the [upgrade guide](https://github.com/laraowl/docs/blob/main/updating.mdx) and [Performance Insights](https://github.com/laraowl/docs/blob/main/performance-insights.mdx).
+The Laravel monitoring client does not need an update for these server-side features.
