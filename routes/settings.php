@@ -34,6 +34,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/users', [InstanceUserController::class, 'index'])->name('instance-users.index');
     Route::post('settings/users', [InstanceUserController::class, 'store'])->middleware('throttle:10,1')->name('instance-users.store');
+    Route::delete('settings/users/teams/{team:id}/members/{user}', [InstanceUserController::class, 'removeMembership'])->name('instance-users.memberships.destroy');
     Route::post('settings/users/teams/{team:id}/transfer-ownership/{user}', [InstanceUserController::class, 'transferOwnership'])->name('instance-users.transfer-ownership');
     Route::delete('settings/users/{user}', [InstanceUserController::class, 'destroy'])->name('instance-users.destroy');
     Route::post('settings/users/{user}/resend-setup', [InstanceUserController::class, 'resendSetup'])->middleware('throttle:6,1')->name('instance-users.resend-setup');

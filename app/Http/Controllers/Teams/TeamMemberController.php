@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Teams;
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\UpdateTeamMemberRequest;
-use App\Models\Issue;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\AccountProvisioningService;
+use App\Services\TeamMembershipService;
 use App\Services\TeamOwnershipService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -129,30 +129,9 @@ class TeamMemberController extends Controller
     /**
      * Remove the specified team member.
      */
-    public function destroy(Team $team, User $user): RedirectResponse
+    public function destroy(Request $request, Team $team, User $user, TeamMembershipService $memberships): RedirectResponse
     {
-        DB::transaction(function () use ($team, $user) {
-            $team = Team::query()->lockForUpdate()->findOrFail($team->id);
-            Gate::authorize('removeMember', [$team, $user]);
-            $user = User::query()->lockForUpdate()->findOrFail($user->id);
-
-            $team->memberships()->where('user_id', $user->id)->delete();
-            Issue::query()->whereIn('project_id', $team->projects()->select('id'))
-                ->where('assigned_to', $user->id)->update(['assigned_to' => null]);
-
-            // A previously issued invitation must not silently restore access.
-            $team->invitations()->whereNull('accepted_at')
-                ->whereRaw('LOWER(email) = ?', [Str::lower($user->email)])->delete();
-
-            if ($user->isCurrentTeam($team)) {
-                $fallback = $user->personalTeam() ?? $user->fallbackTeam($team);
-                if ($fallback) {
-                    $user->switchTeam($fallback);
-                } else {
-                    $user->update(['current_team_id' => null]);
-                }
-            }
-        }, 3);
+        $memberships->remove($request->user(), $team, $user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Member removed.')]);
 

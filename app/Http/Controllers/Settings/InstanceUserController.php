@@ -9,6 +9,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\AccountDeletionService;
 use App\Services\AccountProvisioningService;
+use App\Services\TeamMembershipService;
 use App\Services\TeamOwnershipService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -114,6 +115,16 @@ class InstanceUserController extends Controller
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team member added.')]);
+
+        return to_route('instance-users.index');
+    }
+
+    public function removeMembership(Request $request, Team $team, User $user, TeamMembershipService $memberships): RedirectResponse
+    {
+        $this->authorizeOperator($request);
+        $memberships->remove($request->user(), $team, $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Team member removed.')]);
 
         return to_route('instance-users.index');
     }

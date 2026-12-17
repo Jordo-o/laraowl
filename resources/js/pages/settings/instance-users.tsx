@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { UserPlus } from 'lucide-react';
+import { UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -28,13 +28,14 @@ import type { FormEvent } from 'react';
 import type { RoleOption } from '@/types';
 
 type Team = { id: number; name: string };
+type Membership = Team & { role: string; is_personal: boolean };
 type Account = {
     id: number;
     name: string;
     email: string;
     password_setup_pending: boolean;
     delete_blocked_reason: string | null;
-    teams: (Team & { role: string; is_personal: boolean })[];
+    teams: Membership[];
 };
 type Props = {
     users: Account[];
@@ -134,6 +135,51 @@ function AddMembership({ account, teams, roles }: { account: Account; teams: Tea
         </form>
     ) : (
         <Button type="button" size="sm" variant="outline" onClick={() => setExpanded(true)}>Add to team</Button>
+    );
+}
+
+function RemoveMembership({ account, team }: { account: Account; team: Membership }) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({});
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1 text-xs"
+                    aria-label={'Remove ' + account.name + ' from ' + team.name}
+                    title="Remove from team"
+                >
+                    {team.name} · {team.role}{team.is_personal ? ' (personal)' : ''}
+                    <X className="size-3" />
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Remove team member</DialogTitle>
+                    <DialogDescription>
+                        Remove <strong>{account.name}</strong> from <strong>{team.name}</strong>?
+                        They will lose access to this team. Their account, other team
+                        memberships and monitoring data will remain intact.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="secondary" disabled={form.processing}>Cancel</Button>
+                    </DialogClose>
+                    <Button type="button" variant="destructive" disabled={form.processing}
+                        onClick={() => form.delete(baseUrl + '/teams/' + team.id + '/members/' + account.id, {
+                            preserveScroll: true,
+                            onSuccess: () => setOpen(false),
+                        })}>
+                        Remove member
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -251,7 +297,7 @@ export default function InstanceUsers({ users, availableTeams, availableRoles, s
         });
     }
 
-    const matching = users.filter((account) => (account.name + ' ' + account.email).toLowerCase().includes(search.toLowerCase()));
+    const matching = users.filter((account) => [account.name, account.email, ...account.teams.map((team) => team.name)].join(' ').toLowerCase().includes(search.toLowerCase()));
 
     return (
         <>
@@ -290,7 +336,7 @@ export default function InstanceUsers({ users, availableTeams, availableRoles, s
                 <div className="space-y-4">
                     <div className="flex items-center justify-between gap-3">
                         <h2 className="text-base font-semibold">All users ({users.length})</h2>
-                        <Input aria-label="Search users" placeholder="Search users" className="max-w-44" value={search} onChange={(event) => setSearch(event.target.value)} />
+                        <Input aria-label="Search users or teams" placeholder="Search users or teams" className="max-w-44" value={search} onChange={(event) => setSearch(event.target.value)} />
                     </div>
                     <ul className="divide-y divide-border rounded-lg border border-border">
                         {matching.map((account) => (
@@ -304,11 +350,15 @@ export default function InstanceUsers({ users, availableTeams, availableRoles, s
                                         {account.password_setup_pending ? 'Setup pending' : 'Active'}
                                     </Badge>
                                 </div>
-                                <div className="flex flex-wrap gap-2">
-                                    {account.teams.filter((team) => !team.is_personal).map((team) => (
-                                        <Badge key={team.id} variant="outline">{team.name} · {team.role}</Badge>
-                                    ))}
-                                    {!account.teams.some((team) => !team.is_personal) && <span className="text-xs text-muted-foreground">Personal team only</span>}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {account.teams.filter((team) => !team.is_personal || team.role !== 'owner').map((team) =>
+                                        team.role === 'owner' ? (
+                                            <Badge key={team.id} variant="outline">{team.name} · {team.role}</Badge>
+                                        ) : (
+                                            <RemoveMembership key={team.id} account={account} team={team} />
+                                        )
+                                    )}
+                                    {!account.teams.some((team) => !team.is_personal || team.role !== 'owner') && <span className="text-xs text-muted-foreground">No other team memberships</span>}
                                 </div>
                                 <div className="space-y-2">
                                     {account.password_setup_pending && <Button type="button" variant="outline" size="sm" disabled={!mailReady || generating !== null} onClick={() => regenerate(account)}>Resend setup email</Button>}
