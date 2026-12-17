@@ -43,6 +43,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('settings/teams/{team}', [TeamController::class, 'destroy'])->name('teams.destroy');
         Route::post('settings/teams/{team}/switch', [TeamController::class, 'switch'])->name('teams.switch');
 
+        Route::post('settings/teams/{team}/members', [TeamMemberController::class, 'store'])->middleware('throttle:10,1')->name('teams.members.store');
+        Route::post('settings/teams/{team}/members/{user}/resend-setup', [TeamMemberController::class, 'resendSetup'])->middleware('throttle:6,1')->name('teams.members.resend-setup');
         Route::patch('settings/teams/{team}/members/{user}', [TeamMemberController::class, 'update'])->name('teams.members.update');
         Route::delete('settings/teams/{team}/members/{user}', [TeamMemberController::class, 'destroy'])->name('teams.members.destroy');
 

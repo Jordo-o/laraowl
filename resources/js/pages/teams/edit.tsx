@@ -1,6 +1,7 @@
 import { Form, Head, router } from '@inertiajs/react';
 import { ChevronDown, Mail, UserPlus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import AddTeamMemberModal from '@/components/add-team-member-modal';
 import CancelInvitationModal from '@/components/cancel-invitation-modal';
 import DeleteTeamModal from '@/components/delete-team-modal';
 import Heading from '@/components/heading';
@@ -41,6 +42,9 @@ type Props = {
     invitations: TeamInvitation[];
     permissions: TeamPermissions;
     availableRoles: RoleOption[];
+    availableAddRoles: RoleOption[];
+    availableInvitationRoles: RoleOption[];
+    mailReady: boolean;
 };
 
 export default function TeamEdit({
@@ -49,9 +53,14 @@ export default function TeamEdit({
     invitations,
     permissions,
     availableRoles,
+    availableAddRoles,
+    availableInvitationRoles,
+    mailReady,
 }: Props) {
     const getInitials = useInitials();
 
+    const [addMemberOpen, setAddMemberOpen] = useState(false);
+    const [resending, setResending] = useState<number | null>(null);
     const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [removeMemberDialogOpen, setRemoveMemberDialogOpen] = useState(false);
@@ -156,14 +165,22 @@ export default function TeamEdit({
                             }
                         />
 
-                        {permissions.canCreateInvitation ? (
-                            <Button
-                                data-test="invite-member-button"
-                                onClick={() => setInviteDialogOpen(true)}
-                            >
-                                <UserPlus /> Invite member
-                            </Button>
-                        ) : null}
+                        <div className="flex flex-wrap justify-end gap-2">
+                            {availableAddRoles.length > 0 && (
+                                <Button data-test="add-member-button" onClick={() => setAddMemberOpen(true)}>
+                                    <UserPlus /> Add member
+                                </Button>
+                            )}
+                            {permissions.canCreateInvitation && (
+                                <Button
+                                    variant="outline"
+                                    data-test="invite-member-button"
+                                    onClick={() => setInviteDialogOpen(true)}
+                                >
+                                    <Mail /> Invite member
+                                </Button>
+                            )}
+                        </div>
                     </div>
 
                     <div className="space-y-3">
@@ -196,6 +213,27 @@ export default function TeamEdit({
                                 </div>
 
                                 <div className="flex items-center gap-2">
+                                    {member.password_setup_pending && (
+                                        <>
+                                            <Badge variant="outline">Setup pending</Badge>
+                                            {availableAddRoles.some((role) => role.value === member.role) && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={!mailReady || resending !== null}
+                                                    onClick={() => {
+                                                        setResending(member.id);
+                                                        router.post('/settings/teams/' + encodeURIComponent(team.slug) + '/members/' + member.id + '/resend-setup', {}, {
+                                                            preserveScroll: true,
+                                                            onFinish: () => setResending(null),
+                                                        });
+                                                    }}
+                                                >
+                                                    Resend setup
+                                                </Button>
+                                            )}
+                                        </>
+                                    )}
                                     {member.role !== 'owner' &&
                                     permissions.canUpdateMember ? (
                                         <DropdownMenu>
@@ -347,10 +385,20 @@ export default function TeamEdit({
                 ) : null}
             </div>
 
+            {availableAddRoles.length > 0 && (
+                <AddTeamMemberModal
+                    team={team}
+                    roles={availableAddRoles}
+                    mailReady={mailReady}
+                    open={addMemberOpen}
+                    onOpenChange={setAddMemberOpen}
+                />
+            )}
+
             {permissions.canCreateInvitation ? (
                 <InviteMemberModal
                     team={team}
-                    availableRoles={availableRoles}
+                    availableRoles={availableInvitationRoles}
                     open={inviteDialogOpen}
                     onOpenChange={setInviteDialogOpen}
                 />

@@ -27,6 +27,7 @@ enum TeamRole: string
             self::Owner => TeamPermission::cases(),
             self::Admin => [
                 TeamPermission::UpdateTeam,
+                TeamPermission::AddMember,
                 TeamPermission::CreateInvitation,
                 TeamPermission::CancelInvitation,
             ],
@@ -75,5 +76,19 @@ enum TeamRole: string
             ->map(fn (self $role) => ['value' => $role->value, 'label' => $role->label()])
             ->values()
             ->toArray();
+    }
+
+    /**
+     * Team admins can add members, but only owners can delegate admin access.
+     *
+     * @return array<array{value: string, label: string}>
+     */
+    public static function assignableBy(?self $actor): array
+    {
+        return match ($actor) {
+            self::Owner => self::assignable(),
+            self::Admin => [['value' => self::Member->value, 'label' => self::Member->label()]],
+            default => [],
+        };
     }
 }
